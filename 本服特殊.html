@@ -32,9 +32,9 @@ th{background:#f9fafb}
 <h1>每日利润记录工具（新版-0.91手续费）</h1>
 <div class="top-btn">
   <button onclick="exportData()">导出全部数据</button>
-  <button class="gray" onclick="document.getElementById('importText').style.display='block'">导入数据</button>
+  <button class="gray" onclick="toggleImport()">导入数据</button>
 </div>
-<div class="import-area" style="display:none">
+<div class="import-area" id="importArea" style="display:none">
   <textarea id="importText" rows="4" placeholder="粘贴导出的JSON文本"></textarea>
   <button style="margin-top:8px" onclick="importData()">确认导入覆盖</button>
 </div>
@@ -118,6 +118,12 @@ function exportData(){
   });
 }
 
+// 切换导入框显示/隐藏
+function toggleImport(){
+  const area = document.getElementById('importArea');
+  area.style.display = area.style.display === 'none' ? 'block' : 'none';
+}
+
 // 一键导入覆盖数据
 function importData(){
   const text = document.getElementById('importText').value.trim();
@@ -131,7 +137,7 @@ function importData(){
       calcTotal();
       alert("导入成功！");
       document.getElementById('importText').value = "";
-      document.getElementById('importText').style.display='none';
+      toggleImport();
     }
   }catch(e){
     alert("数据格式不正确，请重新粘贴导出文本");
