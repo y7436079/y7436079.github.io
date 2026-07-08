@@ -9,11 +9,13 @@
 body{margin:0;padding:20px;background:#f5f7fa}
 .container{max-width:900px;margin:0 auto;background:#fff;padding:24px;border-radius:12px;box-shadow:0 2px 12px rgba(0,0,0,0.08)}
 h1{color:#2563eb;margin-top:0}
+.top-btn{display:flex;gap:10px;margin-bottom:15px}
 .input-box{display:grid;grid-template-columns:1fr 1fr 1fr 120px;gap:12px;margin-bottom:20px}
 .item{display:flex;flex-direction:column}
 label{font-size:14px;margin-bottom:5px;color:#333}
-input{padding:8px 10px;border:1px solid #ddd;border-radius:6px;font-size:15px}
-button{padding:10px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer;margin-top:22px}
+input,textarea{padding:8px 10px;border:1px solid #ddd;border-radius:6px;font-size:15px}
+button{padding:10px;background:#2563eb;color:#fff;border:none;border-radius:6px;cursor:pointer}
+button.gray{background:#666}
 button:hover{background:#1d4ed8}
 .result{background:#eff6ff;padding:16px;border-radius:8px;margin:20px 0}
 .result p{margin:6px 0;font-size:15px}
@@ -22,11 +24,20 @@ table{width:100%;border-collapse:collapse;margin-top:20px}
 th,td{padding:10px;text-align:left;border-bottom:1px solid #eee}
 th{background:#f9fafb}
 .del{color:#f43f5e;cursor:pointer}
+.import-area{margin-top:10px}
 </style>
 </head>
 <body>
 <div class="container">
 <h1>每日利润记录工具（新版-0.91手续费）</h1>
+<div class="top-btn">
+  <button onclick="exportData()">导出全部数据</button>
+  <button class="gray" onclick="document.getElementById('importText').style.display='block'">导入数据</button>
+</div>
+<div class="import-area" style="display:none">
+  <textarea id="importText" rows="4" placeholder="粘贴导出的JSON文本"></textarea>
+  <button style="margin-top:8px" onclick="importData()">确认导入覆盖</button>
+</div>
 
 <div class="input-box">
   <div class="item">
@@ -46,7 +57,6 @@ th{background:#f9fafb}
 
 <div class="result">
   <p>成本价：<span id="cost">0.00</span></p>
-  <!-- 标注：显示文本也同步改为0.91 -->
   <p>扣手续费后到账（×0.91）：<span id="real">0.00</span></p>
   <p>本次利润：<span id="profit" style="color:#059669;font-weight:bold">0.00</span></p>
   <p class="total">合计总利润：<span id="total" style="color:#2563eb">0.00</span></p>
@@ -69,10 +79,9 @@ th{background:#f9fafb}
 </div>
 
 <script>
-// 核心修改1：更换localStorage存储键（原是profitData，新改为profitData_v91），实现数据隔离
-let records = JSON.parse(localStorage.getItem('profitData_v91')) || [];
+const STORAGE_KEY = "profitData_v91";
+let records = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
 
-// 默认选中今天
 document.getElementById('recordDate').valueAsDate = new Date();
 
 function calcAndAdd() {
@@ -81,7 +90,6 @@ function calcAndAdd() {
   const sell = parseFloat(document.getElementById('sell').value) || 0;
   
   const cost = price * 315 / 2;
-  // 核心修改2：手续费从0.82改为0.91
   const realIncome = sell * 0.91;
   const profit = realIncome - cost;
 
@@ -89,15 +97,45 @@ function calcAndAdd() {
   document.getElementById('real').textContent = realIncome.toFixed(2);
   document.getElementById('profit').textContent = profit.toFixed(2);
 
-  const record = {
-    date, price, cost, sell, realIncome, profit
-  };
-
+  const record = {date, price, cost, sell, realIncome, profit};
   records.unshift(record);
-  // 同步修改：存储到新的localStorage键
-  localStorage.setItem('profitData_v91', JSON.stringify(records));
+  saveLocal();
   renderList();
   calcTotal();
+}
+
+function saveLocal(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+}
+
+// 一键导出数据到剪贴板
+function exportData(){
+  const dataStr = JSON.stringify(records, null, 2);
+  navigator.clipboard.writeText(dataStr).then(()=>{
+    alert("数据已复制到剪贴板，直接粘贴到另一台电脑导入即可");
+  }).catch(()=>{
+    prompt("请复制下面的文本：", dataStr);
+  });
+}
+
+// 一键导入覆盖数据
+function importData(){
+  const text = document.getElementById('importText').value.trim();
+  try{
+    const newData = JSON.parse(text);
+    if(!Array.isArray(newData)) throw Error("格式错误");
+    if(confirm("导入会覆盖当前所有记录，确认继续？")){
+      records = newData;
+      saveLocal();
+      renderList();
+      calcTotal();
+      alert("导入成功！");
+      document.getElementById('importText').value = "";
+      document.getElementById('importText').style.display='none';
+    }
+  }catch(e){
+    alert("数据格式不正确，请重新粘贴导出文本");
+  }
 }
 
 function renderList() {
@@ -126,8 +164,7 @@ function calcTotal() {
 function del(index) {
   if(!confirm('确定删除这条记录？')) return;
   records.splice(index, 1);
-  // 同步修改：删除后保存到新的localStorage键
-  localStorage.setItem('profitData_v91', JSON.stringify(records));
+  saveLocal();
   renderList();
   calcTotal();
 }
